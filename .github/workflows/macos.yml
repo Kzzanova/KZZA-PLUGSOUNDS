@@ -1,0 +1,25 @@
+name: macOS
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build -j 3
+      - run: ctest --test-dir build --output-on-failure
+      - name: Check architecture and validate AU
+        run: |
+          A="build/KzzaPlugsounds_artefacts/Release"
+          lipo -info "$A/AU/KZZA PLUGSOUNDS.component/Contents/MacOS/KZZA PLUGSOUNDS"
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "$A/AU/KZZA PLUGSOUNDS.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 5
+          auval -v aumu Kzps Kzza
+      - name: Package plugins
+        run: ditto -c -k build/KzzaPlugsounds_artefacts/Release KZZA-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins
+          path: KZZA-macOS.zip
